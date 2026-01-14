@@ -18,7 +18,7 @@ def extract_app_id(app_url):
 # -------------------------------
 # Загрузка отзывов
 # -------------------------------
-def def fetch_reviews(app_id, region, output_file, status_callback=None):
+def fetch_reviews(app_id, region, output_file, status_callback=None):
     region = region.upper()  # ВАЖНО: регион в верхнем регистре
 
     base_url = (
