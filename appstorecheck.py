@@ -19,12 +19,17 @@ def extract_app_id(app_url):
 # Загрузка отзывов
 # -------------------------------
 def fetch_reviews(app_id, region, output_file, status_callback=None):
-    region = region.upper()  # ВАЖНО: регион в верхнем регистре
+    region = region.upper()
 
     base_url = (
         f"https://itunes.apple.com/{region}/rss/customerreviews/"
-        f"id={app_id}/page={{}}/sortby=mostrecent/json?format=json"
+        f"id={app_id}/page={{}}/sortby=mostrecent/json"
     )
+
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Accept": "application/json"
+    }
 
     all_reviews = []
     page = 1
@@ -36,8 +41,16 @@ def fetch_reviews(app_id, region, output_file, status_callback=None):
             status_callback(f"Загружается страница {page}...")
 
         try:
-            response = requests.get(url, timeout=15)
+            response = requests.get(url, headers=headers, timeout=15)
+
+            if response.status_code == 400:
+                return None, (
+                    f"Apple API вернул 400. "
+                    f"Регион '{region}' может не поддерживать отзывы для этого приложения."
+                )
+
             response.raise_for_status()
+
         except requests.exceptions.RequestException as e:
             return None, f"Ошибка сети: {e}"
 
@@ -48,7 +61,6 @@ def fetch_reviews(app_id, region, output_file, status_callback=None):
 
         entries = data.get("feed", {}).get("entry", [])
 
-        # Если отзывов больше нет
         if not entries or len(entries) <= 1:
             break
 
@@ -65,6 +77,9 @@ def fetch_reviews(app_id, region, output_file, status_callback=None):
         page += 1
         time.sleep(1)
 
+    if not all_reviews:
+        return None, "Отзывы не найдены. Возможно, Apple не предоставляет их для этого региона."
+
     with open(output_file, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(
             f,
@@ -74,6 +89,7 @@ def fetch_reviews(app_id, region, output_file, status_callback=None):
         writer.writerows(all_reviews)
 
     return all_reviews, None
+
 
 
 # -------------------------------
